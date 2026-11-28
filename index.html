@@ -665,14 +665,14 @@ function getSound(i, x, sr) {
 // Retiene el mínimo de ganancia necesaria durante la ventana y lo suaviza: el audio nunca pasa de -1 dBFS.
 const LIM_SRC = `class DrLim extends AudioWorkletProcessor {
   constructor() { super(); const n = this.n = Math.max(8, Math.round(sampleRate * 0.005)); this.ceil = 0.891;
-    this.d0 = new Float32Array(n); this.d1 = new Float32Array(n); this.hb = new Float32Array(n).fill(1); this.sum = n; this.w = 0;
+    this.d0 = new Float32Array(n); this.d1 = new Float32Array(n); this.hb = new Float64Array(n).fill(1); this.sum = n; this.w = 0;
     this.qv = new Float32Array(n + 1); this.qi = new Float64Array(n + 1); this.qh = 0; this.qt = 0; this.c = 0; this.h = 1;
     this.rel = Math.exp(-1 / (sampleRate * 0.12)); this.gr = 1; this.pc = 0; }
   process(ins, outs) {
     const I = ins[0], O = outs[0]; if (!O || !O.length) return true;
     const i0 = I && I[0], i1 = I && (I[1] || I[0]), o0 = O[0], o1 = O[1] || O[0], len = o0.length, n = this.n, Q = n + 1;
     for (let k = 0; k < len; k++) {
-      const x0 = i0 ? i0[k] : 0, x1 = i1 ? i1[k] : 0, a = Math.max(Math.abs(x0), Math.abs(x1)), gt = a > this.ceil ? this.ceil / a : 1, c = this.c++;
+      let x0 = i0 ? i0[k] : 0, x1 = i1 ? i1[k] : 0; if (!(Math.abs(x0) < 1e9)) x0 = 0; if (!(Math.abs(x1) < 1e9)) x1 = 0; const a = Math.max(Math.abs(x0), Math.abs(x1)), gt = a > this.ceil ? this.ceil / a : 1, c = this.c++;
       while (this.qt !== this.qh && this.qv[(this.qt + Q - 1) % Q] >= gt) this.qt = (this.qt + Q - 1) % Q;
       this.qv[this.qt] = gt; this.qi[this.qt] = c; this.qt = (this.qt + 1) % Q;
       while (this.qi[this.qh] <= c - n) this.qh = (this.qh + 1) % Q;
@@ -713,7 +713,7 @@ function buildGraph(c, getS, getSnd) {
   const lim = c.createDynamicsCompressor(), clip = c.createWaveShaper();
   lim.threshold.value = -3; lim.knee.value = 1; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.1;
   clip.curve = curve(x => { const a = Math.abs(x); return a < 0.7 ? x : Math.sign(x) * (0.7 + 0.19 * Math.tanh((a - 0.7) / 0.19)); });
-  out.connect(lim); lim.connect(clip); clip.connect(fin);
+  out.connect(lim); lim.connect(clip); clip.connect(fin); G.lim = lim;
   G.useWorklet = () => { // cambia al limitador con anticipación (el módulo ya está cargado en este contexto)
     try { const wl = new AudioWorkletNode(c, 'dr11-lim', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }); wl.port.onmessage = e => { G.gr = Math.min(G.gr, e.data); }; out.disconnect(); out.connect(wl); wl.connect(fin); G.wl = true; return true; } catch (e) { return false; }
   };
@@ -822,7 +822,7 @@ function play() {
   soundsReady().then(() => { if (seq.tok !== k) return; clearTimeout(seq.timer); seq.step = 0; seq.bar = 0; seq.q = []; seq.next = ctx.currentTime + 0.08; tick(); }).catch(() => stop()); // espera a que los sonidos estén listos
 }
 function stop() { seq.tok++; seq.playing = false; clearTimeout(seq.timer); seq.q = []; refresh(); }
-function audition(i) { if (!ensureCtx()) return; const t0 = performance.now(), go = () => { if (performance.now() - t0 < 400) G.trigger(i, ctx.currentTime + 0.01, 0.8, false, audN++); }; const fire = () => { if (ctx.state === 'running') go(); else ctx.resume().then(go, () => {}); }; if (SND[i] && SND[i].bufs) { syncSounds(); fire(); } else soundsReady().then(fire); }
+function audition(i) { if (!ensureCtx()) return; const t0 = performance.now(), go = () => { if (performance.now() - t0 < 400) G.trigger(i, ctx.currentTime + 0.01, 0.8, false, audN++); }; const fire = () => { if (ctx.state === 'running') go(); else ctx.resume().then(go, () => {}); }; if (SND[i] && SND[i].bufs) { syncSounds(); limReady.then(fire); } else soundsReady().then(fire); }
 
 /* ---------- 8. Exportación WAV (OfflineAudioContext, misma cadena) ---------- */
 async function renderOffline(bars, state) {
@@ -831,8 +831,11 @@ async function renderOffline(bars, state) {
   const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   const oc = new OC(2, Math.ceil(sr * (bars * NS * d + 2.5 + s.fx.fb * 5)), sr);
   if (ctx) await limReady; // el WAV usa el mismo limitador que la reproducción
-  const wl = WL !== false && await loadLimiter(oc), g = buildGraph(oc, () => s, i => snds[i]);
-  if (wl && !g.useWorklet() && WL) throw new Error('limiter');
+  let wl = WL !== false && await loadLimiter(oc);
+  if (WL === true && !wl) wl = await oc.audioWorklet.addModule(LIM_URL).then(() => true, () => false); // reintento sin límite de tiempo
+  const g = buildGraph(oc, () => s, i => snds[i]);
+  if (wl) wl = g.useWorklet();
+  if (WL === true && !wl) throw new Error('limiter'); // nunca un WAV distinto de la reproducción
   for (let b = 0; b < bars; b++) for (let st = 0; st < NS; st++) g.step(b, st, 0.02 + (b * NS + st) * d + swingOff(s, st));
   return new Promise((res_, rej) => { oc.oncomplete = e => res_(e.renderedBuffer); try { const p = oc.startRendering(); if (p && p.catch) p.catch(rej); } catch (e) { rej(e); } });
 }
@@ -1047,7 +1050,7 @@ function refresh() {
   x.steps.forEach((p, j) => { const d = ui.laneEls[j]; d.classList.toggle('on', p.on); d.firstChild.style.height = (ui.lane === 'vel' ? p.vel * 100 : p.prob) + '%'; });
   $('trTitle').textContent = TR[ui.sel].id + ' · ' + t('tr')[ui.sel]; $('trTitle').style.color = TR[ui.sel].c;
   $('kit').value = x.kit; $('div').value = S.fx.div; $('room').value = S.fx.room;
-  ui.sliders.forEach(s => { s.lab.textContent = t(s.key); const v = s.get(); if (document.activeElement !== s.inp || gest == null) s.inp.value = v; s.out.textContent = fmt(v, s.step); });
+  ui.sliders.forEach(s => { if (s.key === 'sc' && s.inp.closest('#trCtl')) s.inp.parentNode.style.display = ui.sel === iBD ? 'none' : ''; s.lab.textContent = t(s.key); const v = s.get(); if (document.activeElement !== s.inp || gest == null) s.inp.value = v; s.out.textContent = fmt(v, s.step); });
   if (document.activeElement !== $('bpm')) $('bpm').value = S.bpm;
   $('play').textContent = seq.playing ? '■' : '▶'; $('play').classList.toggle('on', seq.playing);
   $('undo').disabled = !H.u.length && gest == null; $('redo').disabled = !H.r.length;
@@ -1077,7 +1080,7 @@ function frame() {
   if (analyser.getFloatTimeDomainData) { analyser.getFloatTimeDomainData(mBuf); for (let i = 0; i < mBuf.length; i++) { const a = Math.abs(mBuf[i]); if (a > pk) pk = a; sq += a * a; } }
   const cv = $('meter'), g = cv.getContext('2d'), w = cv.width, h = cv.height, rms = Math.sqrt(sq / mBuf.length);
   // Escala en dB (-48 a 0): barra fina = pico, barra gruesa = RMS (volumen percibido), rojo = el limitador trabaja más de 3 dB
-  const db = v => clamp((20 * Math.log10(v + 1e-9) + 48) / 48, 0, 1), gr = G ? G.gr : 1; if (G) G.gr = 1;
+  const db = v => clamp((20 * Math.log10(v + 1e-9) + 48) / 48, 0, 1), r = G && !G.wl ? G.lim.reduction : 0, gr = G ? (G.wl ? G.gr : Math.pow(10, (typeof r === 'number' ? r : r.value) / 20)) : 1; if (G) G.gr = 1;
   if (gr < 0.7) clipHold = 40; else if (clipHold) clipHold--;
   g.clearRect(0, 0, w, h); g.fillStyle = '#2a2a2a'; g.fillRect(0, 0, w, h);
   g.fillStyle = clipHold ? '#ff4d4d' : pk > 0.7 ? '#ffd400' : '#00d1ff'; g.fillRect(0, 0, db(pk) * w, h * 0.3); g.fillRect(0, h * 0.4, db(rms) * w, h * 0.6);
