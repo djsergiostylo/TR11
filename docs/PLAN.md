@@ -9,8 +9,8 @@ Kits 606/707-style, 88 presets de sonido por pista, modo Simple/Avanzado con ayu
 ## v0.3.0 (publicada) — sonido y rendimiento de audio
 Sonidos pre-renderizados y normalizados, rumble real, bombo con pegada, variaciones por golpe, drive por pista, aviso de carga.
 
-## v0.4 — mezcla y master
-- Limitador con anticipación (AudioWorklet), compresor de bus, EQ de 3 bandas, graves en mono, sidechain por pista, dos tamaños de reverb.
+## v0.4.0 (publicada) — mezcla y master
+Limitador con anticipación (AudioWorklet), Pegada, EQ de 3 bandas, graves en mono, sidechain por pista, dos salas de reverb, medidor pico/RMS.
 
 ## v0.5 — visual
 - Repintado selectivo, cabecera de una fila en móvil, pads con la fuerza visible, destello por pista, medidores por pista, forma de onda del sonido.

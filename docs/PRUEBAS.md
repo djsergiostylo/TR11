@@ -33,6 +33,17 @@
 3. Mover Tono, Decay o Drive mientras suena: el cambio debe oírse casi al instante y sin cortes.
 4. En un Android modesto, las 12 pistas a 150-200 BPM: ¿aparece la marca naranja en el medidor?
 
+## v0.4.0: hechas en navegador sin interfaz
+- Limitador con anticipación activo tanto en la web como abriendo el archivo local; pico máximo 0,891 (-1 dBFS) incluso con todo al máximo.
+- Los 6 estilos: RMS entre -16 y -11 dB, el limitador toca como mucho el 0,08 % de las muestras.
+- Graves en mono: un tom grave panoramizado a la izquierda ya suena por los dos lados en graves.
+- Reverb Nave ≈ 1,7 s de cola y Club ≈ 0,8 s. Sin errores; 0 pasos tarde.
+
+## v0.4.0: pendientes de probar a mano
+1. ¿Suena más fuerte y con más pegada que la v0.3.0 sin distorsionar? (compara con `versiones/v0.3.0/`)
+2. Sube «Pegada» a tope: debe sonar más compacto, no aplastado.
+3. En iPhone: ¿funciona el sonido igual que antes? (el limitador nuevo usa una función que en iOS antiguos puede no existir; entonces usa el anterior)
+
 ## Pendientes de probar a mano
 ### iPhone (Safari)
 1. Primer toque en ▶ y en el nombre de una pista: ¿suena a la primera? ¿Y con el interruptor de silencio puesto?

@@ -200,6 +200,7 @@ body.simple .adv{display:none !important}
     </div>
     <div class="panel" id="pFx"><h2 data-i18n="fxmaster">Efectos y master</h2>
       <div id="fxCtl"></div>
+      <div class="ctl adv"><span data-i18n="room">Sala</span><select id="room"><option value="hall" data-i18n="hall">Nave</option><option value="club" data-i18n="club">Club</option></select><span></span></div>
       <div class="ctl adv"><span data-i18n="dlytime">Tiempo delay</span><select id="div"><option>1/16</option><option>1/8</option><option>3/16</option><option>1/4</option></select><span></span></div>
     </div>
     <div class="panel" id="pAsst"><h2 data-i18n="assistant">Asistente</h2>
@@ -218,12 +219,12 @@ body.simple .adv{display:none !important}
 <script>
 'use strict';
 /* =====================================================================
-   DR-11 v0.3.0 — caja de ritmos de techno en un solo archivo.
+   DR-11 v0.4.0 — caja de ritmos de techno en un solo archivo.
    Módulos: 1 Utilidades · 2 i18n · 3 Estilos · 4 Modelo de datos
             5 Historial (comandos) · 6 Motor de audio · 7 Scheduler
             8 Exportación WAV · 9 Asistente · 10 Almacenamiento · 11 UI
    ===================================================================== */
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 
 /* ---------- 1. Utilidades ---------- */
 const $ = id => document.getElementById(id);
@@ -237,7 +238,7 @@ function roll(bar, tr, st) { return prng((bar * 73856093) ^ (tr * 19349663) ^ (s
 /* ---------- 2. i18n ---------- */
 const I18N = {
   es: { play: 'Reproducir / parar', undo: 'Deshacer', redo: 'Rehacer', swing: 'Swing', patterns: 'Patrones', tap: 'Toque:', note: 'Nota', accent: 'Acento', lane: 'Carril:', velocity: 'Velocity', prob: 'Prob.', track: 'Pista', fx: 'Efectos', assistant: 'Asistente', kit: 'Kit', clear: 'Vaciar pista', suggest: 'Sugerir', fxmaster: 'Efectos y master', dlytime: 'Tiempo delay', style: 'Estilo', generate: 'Generar groove completo', suggestTrack: 'Sugerir esta pista', styleSound: 'Sonido del estilo',
-    vol: 'Volumen', pan: 'Pan', tune: 'Afinación', decay: 'Decay', tone: 'Tono', drive: 'Drive', rev: 'Envío reverb', dly: 'Envío delay', frev: 'Reverb', fdly: 'Delay', fb: 'Feedback', sc: 'Sidechain', master: 'Master',
+    vol: 'Volumen', pan: 'Pan', tune: 'Afinación', decay: 'Decay', tone: 'Tono', drive: 'Drive', rev: 'Envío reverb', dly: 'Envío delay', frev: 'Reverb', fdly: 'Delay', fb: 'Feedback', sc: 'Sidechain', master: 'Master', glue: 'Pegada', eqL: 'Graves', eqM: 'Medios', eqH: 'Agudos', room: 'Sala', hall: 'Nave (larga)', club: 'Club (corta)',
     save: 'Guardar', load: 'Cargar', del: 'Borrar', close: 'Cerrar', name: 'Nombre del patrón', saved: 'Patrón guardado', loaded: 'Patrón cargado', none: 'Aún no hay patrones guardados.', confirmDel: '¿Borrar el patrón guardado?', overwrite: 'Ya existe un patrón con ese nombre. ¿Sobrescribirlo?', newPat: 'Patrón vacío',
     exportT: 'Exportar WAV', bars: 'Compases', exportB: 'Exportar', rendering: 'Renderizando…', exported: 'WAV exportado', exportErr: 'No se pudo exportar', storeErr: 'No se pudo guardar en este navegador', noAudio: 'Este navegador no soporta Web Audio',
     tapTempo: 'Marcar el tempo con toques', vOne: '1 pista', vAll: 'Todas', vPads: 'Tocar', rec: '● Grabar', sounds: 'Sonidos', more: '+ Energía', less: '− Energía', simple: 'Simple', advanced: 'Avanzado', modeLbl: 'Modo (toca para cambiar)', help: 'Ayuda', start: 'Empezar',
@@ -247,7 +248,7 @@ const I18N = {
     exportNote: 'WAV estéreo de 16 bits. Suena igual que la reproducción (misma mezcla y misma probabilidad).',
     tr: ['Bombo', 'Rumble', 'Caja', 'Tom grave', 'Tom medio', 'Tom agudo', 'Rimshot', 'Palmada', 'Hat cerrado', 'Hat abierto', 'Crash', 'Ride'] },
   en: { play: 'Play / stop', undo: 'Undo', redo: 'Redo', swing: 'Swing', patterns: 'Patterns', tap: 'Tap:', note: 'Note', accent: 'Accent', lane: 'Lane:', velocity: 'Velocity', prob: 'Prob.', track: 'Track', fx: 'Effects', assistant: 'Assistant', kit: 'Kit', clear: 'Clear track', suggest: 'Suggest', fxmaster: 'Effects & master', dlytime: 'Delay time', style: 'Style', generate: 'Generate full groove', suggestTrack: 'Suggest this track', styleSound: 'Style sound',
-    vol: 'Volume', pan: 'Pan', tune: 'Tune', decay: 'Decay', tone: 'Tone', drive: 'Drive', rev: 'Reverb send', dly: 'Delay send', frev: 'Reverb', fdly: 'Delay', fb: 'Feedback', sc: 'Sidechain', master: 'Master',
+    vol: 'Volume', pan: 'Pan', tune: 'Tune', decay: 'Decay', tone: 'Tone', drive: 'Drive', rev: 'Reverb send', dly: 'Delay send', frev: 'Reverb', fdly: 'Delay', fb: 'Feedback', sc: 'Sidechain', master: 'Master', glue: 'Glue', eqL: 'Low', eqM: 'Mid', eqH: 'High', room: 'Room', hall: 'Hall (long)', club: 'Club (short)',
     save: 'Save', load: 'Load', del: 'Delete', close: 'Close', name: 'Pattern name', saved: 'Pattern saved', loaded: 'Pattern loaded', none: 'No saved patterns yet.', confirmDel: 'Delete the saved pattern?', overwrite: 'A pattern with that name already exists. Overwrite it?', newPat: 'Empty pattern',
     exportT: 'Export WAV', bars: 'Bars', exportB: 'Export', rendering: 'Rendering…', exported: 'WAV exported', exportErr: 'Export failed', storeErr: 'Could not save in this browser', noAudio: 'This browser does not support Web Audio',
     tapTempo: 'Tap the tempo', vOne: '1 track', vAll: 'All', vPads: 'Play', rec: '● Record', sounds: 'Sounds', more: '+ Energy', less: '− Energy', simple: 'Simple', advanced: 'Advanced', modeLbl: 'Mode (tap to switch)', help: 'Help', start: 'Start',
@@ -496,8 +497,10 @@ const PRESETS = {
 };
 const DIVS = { '1/16': 0.25, '1/8': 0.5, '3/16': 0.75, '1/4': 1 };
 const newStep = () => ({ on: false, vel: 0.8, acc: false, prob: 100 });
-const newTrack = () => ({ kit: '909', vol: 0.8, pan: 0, tune: 0, decay: 0.5, tone: 0.5, drive: 0, rev: 0, dly: 0, mute: false, solo: false, steps: Array.from({ length: NS }, newStep) });
-const newState = () => ({ v: DATA_V, bpm: 134, swing: 0, style: STYLES[0].id, fx: { rev: 0.3, dly: 0.25, fb: 0.35, div: '3/16', sc: 0.5, master: 0.8 }, tracks: Array.from({ length: NT }, newTrack) });
+// Sidechain por pista (0 = no se agacha, 1 = todo): el rumble respira entero, los hats apenas
+const SCD = [0, 1, 0.5, 0.4, 0.4, 0.4, 0.35, 0.5, 0.3, 0.45, 0.5, 0.35];
+const newTrack = (_, i) => ({ kit: '909', vol: 0.8, pan: 0, tune: 0, decay: 0.5, tone: 0.5, drive: 0, sc: SCD[i || 0], rev: 0, dly: 0, mute: false, solo: false, steps: Array.from({ length: NS }, newStep) });
+const newState = () => ({ v: DATA_V, bpm: 134, swing: 0, style: STYLES[0].id, fx: { rev: 0.3, dly: 0.25, fb: 0.35, div: '3/16', sc: 0.5, master: 0.8, eqL: 0, eqM: 0, eqH: 0, glue: 0.3, room: 'hall' }, tracks: Array.from({ length: NT }, newTrack) });
 // Normaliza y migra un patrón guardado: rellena lo que falte para no perder trabajo entre versiones.
 function migrate(d) {
   const base = newState();
@@ -507,11 +510,11 @@ function migrate(d) {
   base.bpm = Math.round(n(d.bpm, 134, 60, 200)); base.swing = n(d.swing, 0, 0, 0.6);
   if (STYLES.some(s => s.id === d.style)) base.style = d.style;
   const f = d.fx || {};
-  base.fx = { rev: n(f.rev, 0.3, 0, 1), dly: n(f.dly, 0.25, 0, 1), fb: n(f.fb, 0.35, 0, 0.8), div: DIVS[f.div] ? f.div : '3/16', sc: n(f.sc, 0.5, 0, 1), master: n(f.master, 0.8, 0, 1) };
+  base.fx = { rev: n(f.rev, 0.3, 0, 1), dly: n(f.dly, 0.25, 0, 1), fb: n(f.fb, 0.35, 0, 0.8), div: DIVS[f.div] ? f.div : '3/16', sc: n(f.sc, 0.5, 0, 1), master: n(f.master, 0.8, 0, 1), eqL: Math.round(n(f.eqL, 0, -12, 12)), eqM: Math.round(n(f.eqM, 0, -12, 12)), eqH: Math.round(n(f.eqH, 0, -12, 12)), glue: n(f.glue, 0.3, 0, 1), room: f.room === 'club' ? 'club' : 'hall' };
   (Array.isArray(d.tracks) ? d.tracks : []).slice(0, NT).forEach((s, i) => {
     if (!s) return; const tr = base.tracks[i];
     tr.kit = Object.prototype.hasOwnProperty.call(KITS, s.kit) ? String(s.kit) : '909'; tr.vol = n(s.vol, 0.8, 0, 1); tr.pan = n(s.pan, 0, -1, 1); tr.tune = Math.round(n(s.tune, 0, -12, 12));
-    tr.decay = n(s.decay, 0.5, 0, 1); tr.tone = n(s.tone, 0.5, 0, 1); tr.drive = n(s.drive, 0, 0, 1); tr.rev = n(s.rev, 0, 0, 1); tr.dly = n(s.dly, 0, 0, 1); tr.mute = !!s.mute; tr.solo = !!s.solo;
+    tr.decay = n(s.decay, 0.5, 0, 1); tr.tone = n(s.tone, 0.5, 0, 1); tr.drive = n(s.drive, 0, 0, 1); tr.sc = n(s.sc, SCD[i], 0, 1); tr.rev = n(s.rev, 0, 0, 1); tr.dly = n(s.dly, 0, 0, 1); tr.mute = !!s.mute; tr.solo = !!s.solo;
     (Array.isArray(s.steps) ? s.steps : []).slice(0, NS).forEach((p, j) => { if (p) tr.steps[j] = { on: !!p.on, vel: n(p.vel, 0.8, 0.05, 1), acc: !!p.acc, prob: Math.round(n(p.prob, 100, 5, 100)) }; });
   });
   return base;
@@ -547,6 +550,7 @@ function res(c) {
     metal: { '808': metal([205.3, 304.4, 369.6, 522.7, 540, 800], 0, 5), '909': metal([263, 400, 421, 474, 587, 845].map(f => f * 1.38), 0.45, 7), '606': metal([245, 306, 365, 415, 437, 619].map(f => f * 1.25), 0.12, 9), '707': metal([263, 400, 421, 474, 587, 845].map(f => f * 1.2), 0.62, 13) },
     drive: curve(x => Math.tanh(2.5 * x) / Math.tanh(2.5)),
     ir: mkBuf(2, 2.2, (d, k) => { const r = prng(21 + k); for (let i = 0; i < d.length; i++) { const x = i / d.length; d[i] = (r() * 2 - 1) * Math.pow(1 - x, 3.2) * (i < 200 ? i / 200 : 1); } }),
+    irc: mkBuf(2, 0.9, (d, k) => { const r = prng(41 + k); for (let i = 0; i < d.length; i++) { const x = i / d.length; d[i] = (r() * 2 - 1) * Math.pow(1 - x, 2.4) * (i < 120 ? i / 120 : 1) * (1 + (i % 331 < 3 ? 2 : 0)); } }),
     rir: mkBuf(1, 0.9, d => { const r = prng(31); for (let i = 0; i < d.length; i++) d[i] = (r() * 2 - 1) * Math.pow(1 - i / d.length, 2); })
   });
 }
@@ -657,31 +661,78 @@ function getSound(i, x, sr) {
   if (CACHE.size > 24) CACHE.delete(CACHE.keys().next().value);
   return pr;
 }
+// Limitador del master con anticipación (5 ms): AudioWorklet generado aquí mismo (sin archivos ni red).
+// Retiene el mínimo de ganancia necesaria durante la ventana y lo suaviza: el audio nunca pasa de -1 dBFS.
+const LIM_SRC = `class DrLim extends AudioWorkletProcessor {
+  constructor() { super(); const n = this.n = Math.max(8, Math.round(sampleRate * 0.005)); this.ceil = 0.891;
+    this.d0 = new Float32Array(n); this.d1 = new Float32Array(n); this.hb = new Float32Array(n).fill(1); this.sum = n; this.w = 0;
+    this.qv = new Float32Array(n + 1); this.qi = new Float64Array(n + 1); this.qh = 0; this.qt = 0; this.c = 0; this.h = 1;
+    this.rel = Math.exp(-1 / (sampleRate * 0.12)); this.gr = 1; this.pc = 0; }
+  process(ins, outs) {
+    const I = ins[0], O = outs[0]; if (!O || !O.length) return true;
+    const i0 = I && I[0], i1 = I && (I[1] || I[0]), o0 = O[0], o1 = O[1] || O[0], len = o0.length, n = this.n, Q = n + 1;
+    for (let k = 0; k < len; k++) {
+      const x0 = i0 ? i0[k] : 0, x1 = i1 ? i1[k] : 0, a = Math.max(Math.abs(x0), Math.abs(x1)), gt = a > this.ceil ? this.ceil / a : 1, c = this.c++;
+      while (this.qt !== this.qh && this.qv[(this.qt + Q - 1) % Q] >= gt) this.qt = (this.qt + Q - 1) % Q;
+      this.qv[this.qt] = gt; this.qi[this.qt] = c; this.qt = (this.qt + 1) % Q;
+      while (this.qi[this.qh] <= c - n) this.qh = (this.qh + 1) % Q;
+      const m = this.qv[this.qh];
+      this.h = Math.min(m, 1 - (1 - this.h) * this.rel);
+      const w = this.w; this.sum += this.h - this.hb[w]; this.hb[w] = this.h;
+      const g = Math.min(1, this.sum / n), y0 = this.d0[w] * g, y1 = this.d1[w] * g;
+      this.d0[w] = x0; this.d1[w] = x1; this.w = (w + 1) % n;
+      o0[k] = Math.max(-this.ceil, Math.min(this.ceil, y0)); if (o1 !== o0) o1[k] = Math.max(-this.ceil, Math.min(this.ceil, y1));
+      if (g < this.gr) this.gr = g;
+    }
+    if ((this.pc += len) >= 2048) { this.port.postMessage(this.gr); this.gr = 1; this.pc = 0; }
+    return true;
+  }
+}
+registerProcessor('dr11-lim', DrLim);`;
+let LIM_URL = null, WL = null; // WL: null = sin probar · true = disponible · false = no disponible (se usa el limitador de reserva)
+function loadLimiter(c) {
+  if (WL === false || !c.audioWorklet || !window.AudioWorkletNode) return Promise.resolve(false);
+  if (!LIM_URL) LIM_URL = 'data:application/javascript,' + encodeURIComponent(LIM_SRC); // data: funciona también abriendo el archivo local (blob: no)
+  const t = new Promise(ok => setTimeout(() => ok(false), 2000));
+  return Promise.race([c.audioWorklet.addModule(LIM_URL).then(() => true), t]).catch(() => false);
+}
 // buildGraph crea la MISMA cadena para el directo (AudioContext) y la exportación (OfflineAudioContext).
 function buildGraph(c, getS, getSnd) {
   const G = { c, tr: [], lastOH: null }, R = res(c);
-  // Master: ganancia → limitador (compresor rápido) → recorte suave → salida
-  const pre = c.createGain(), lim = c.createDynamicsCompressor(), clip = c.createWaveShaper(), out = c.createGain();
-  lim.threshold.value = -6; lim.knee.value = 2; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.12;
-  clip.curve = curve(x => { const a = Math.abs(x); return a < 0.7 ? x : Math.sign(x) * (0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28)); });
-  pre.connect(lim); lim.connect(out); out.connect(clip); clip.connect(c.destination); // el recorte va el último: nunca supera 0 dBFS
-  G.out = clip;
-  // Bus con sidechain (todo menos el bombo se agacha con cada golpe de bombo)
-  const duck = c.createGain(); duck.connect(pre); pre.gain.value = 1.5;
+  // Master: bus → EQ de 3 bandas → compresor de bus («Pegada») → graves en mono (<120 Hz) → volumen → limitador → salida
+  const bf = (type, f, q) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q) b.Q.value = q; return b; };
+  const pre = c.createGain(), eqL = bf('lowshelf', 90), eqM = bf('peaking', 1000, 0.8), eqH = bf('highshelf', 9000), glue = c.createDynamicsCompressor(), mk = c.createGain();
+  glue.knee.value = 6; glue.ratio.value = 3; glue.attack.value = 0.012; glue.release.value = 0.18;
+  // Cruce Linkwitz-Riley de 4.º orden: las dos mitades suman plano; la de graves se pasa a mono
+  const lp1 = bf('lowpass', 120, 0.7071), lp2 = bf('lowpass', 120, 0.7071), hp1 = bf('highpass', 120, 0.7071), hp2 = bf('highpass', 120, 0.7071), out = c.createGain(), fin = c.createGain();
+  lp1.channelCount = 1; lp1.channelCountMode = 'explicit'; lp1.channelInterpretation = 'speakers';
+  pre.connect(eqL); eqL.connect(eqM); eqM.connect(eqH); eqH.connect(glue); glue.connect(mk);
+  mk.connect(lp1); lp1.connect(lp2); lp2.connect(out); mk.connect(hp1); hp1.connect(hp2); hp2.connect(out);
+  fin.connect(c.destination); G.out = fin; G.gr = 1;
+  // Limitador de reserva (si el navegador no tiene AudioWorklet): compresor rápido + recorte suave
+  const lim = c.createDynamicsCompressor(), clip = c.createWaveShaper();
+  lim.threshold.value = -3; lim.knee.value = 1; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.1;
+  clip.curve = curve(x => { const a = Math.abs(x); return a < 0.7 ? x : Math.sign(x) * (0.7 + 0.19 * Math.tanh((a - 0.7) / 0.19)); });
+  out.connect(lim); lim.connect(clip); clip.connect(fin);
+  G.useWorklet = () => { // cambia al limitador con anticipación (el módulo ya está cargado en este contexto)
+    try { const wl = new AudioWorkletNode(c, 'dr11-lim', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }); wl.port.onmessage = e => { G.gr = Math.min(G.gr, e.data); }; out.disconnect(); out.connect(wl); wl.connect(fin); G.wl = true; return true; } catch (e) { return false; }
+  };
+  // Bus de efectos con sidechain; cada pista tiene además su propio sidechain
+  const duck = c.createGain(); duck.connect(pre); pre.gain.value = 1;
   // Reverb: impulso generado por código, con pasa-altos para no ensuciar los graves
-  const revIn = c.createGain(), revHP = c.createBiquadFilter(), conv = c.createConvolver(), revRet = c.createGain();
+  const revIn = c.createGain(), revHP = c.createBiquadFilter(), convH = c.createConvolver(), convC = c.createConvolver(), revRet = c.createGain();
   revHP.type = 'highpass'; revHP.frequency.value = 320;
-  conv.buffer = R.ir;
-  revIn.connect(revHP); revHP.connect(conv); conv.connect(revRet); revRet.connect(duck);
+  convH.buffer = R.ir; convC.buffer = R.irc; // nave (2,2 s) y club (0,9 s): solo una está conectada, la otra no gasta CPU
+  revIn.connect(revHP); convH.connect(revRet); convC.connect(revRet); revRet.connect(duck); G.room = '';
   // Delay sincronizado al BPM con realimentación filtrada
   const dlyIn = c.createGain(), dly = c.createDelay(2), dlyLP = c.createBiquadFilter(), dlyHP = c.createBiquadFilter(), fb = c.createGain(), dlyRet = c.createGain();
   dlyLP.type = 'lowpass'; dlyLP.frequency.value = 4200; dlyHP.type = 'highpass'; dlyHP.frequency.value = 350;
   dlyIn.connect(dly); dly.connect(dlyLP); dlyLP.connect(dlyHP); dlyHP.connect(fb); fb.connect(dly); dlyHP.connect(dlyRet); dlyRet.connect(duck);
   // Canales de pista: volumen → pan → (bus) + envíos
   for (let i = 0; i < NT; i++) {
-    const g = c.createGain(), p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(), sr_ = c.createGain(), sd = c.createGain();
-    g.connect(p); p.connect(i === iBD ? pre : duck); p.connect(sr_); sr_.connect(revIn); p.connect(sd); sd.connect(dlyIn);
-    G.tr.push({ g, p, sr: sr_, sd });
+    const g = c.createGain(), p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(), dk = c.createGain(), sr_ = c.createGain(), sd = c.createGain();
+    g.connect(p); p.connect(dk); dk.connect(pre); p.connect(sr_); sr_.connect(revIn); p.connect(sd); sd.connect(dlyIn);
+    G.tr.push({ g, p, dk, sr: sr_, sd });
   }
   const audible = (s, i) => { const anySolo = s.tracks.some(x => x.solo), x = s.tracks[i]; return !x.mute && (!anySolo || x.solo); };
   // Vuelca el estado en los parámetros de audio (instant = sin rampa, para el render offline)
@@ -690,6 +741,9 @@ function buildGraph(c, getS, getSnd) {
     const set = (prm, v) => { if (instant) prm.value = v; else prm.setTargetAtTime(v, now, 0.015); };
     s.tracks.forEach((x, i) => { const n = G.tr[i]; set(n.g.gain, audible(s, i) ? x.vol * x.vol * 1.4 : 0); if (n.p.pan) set(n.p.pan, x.pan); set(n.sr.gain, x.rev); set(n.sd.gain, x.dly); });
     set(revRet.gain, s.fx.rev * 0.9); set(dlyRet.gain, s.fx.dly * 0.9); set(fb.gain, s.fx.fb); set(dly.delayTime, DIVS[s.fx.div] * 60 / s.bpm); set(out.gain, s.fx.master * s.fx.master * 1.4);
+    const f = s.fx; set(eqL.gain, f.eqL); set(eqM.gain, f.eqM); set(eqH.gain, f.eqH);
+    set(glue.threshold, -4 - f.glue * 20); set(mk.gain, Math.pow(10, f.glue * 7 / 20));
+    if (G.room !== f.room) { if (G.room) revHP.disconnect(); revHP.connect(f.room === 'club' ? convC : convH); G.room = f.room; }
   };
   // Dispara una pista en el instante t: reproduce su sonido ya renderizado (2 nodos por golpe)
   G.trigger = (i, t, vel, acc, vi) => {
@@ -699,7 +753,10 @@ function buildGraph(c, getS, getSnd) {
     src.buffer = bufs[(vi || 0) % bufs.length]; g.gain.value = vel * (acc ? 1.3 : 1);
     src.connect(g); g.connect(G.tr[i].g); src.start(t);
     if (i === iOH) G.lastOH = g; // para el choke
-    if (i === iBD && s.fx.sc > 0 && audible(s, i)) { duck.gain.setTargetAtTime(1 - s.fx.sc * 0.9, t, 0.004); duck.gain.setTargetAtTime(1, t + 0.045, 0.07); }
+    if (i === iBD && s.fx.sc > 0 && audible(s, i)) {
+      const dip = (prm, d) => { if (d > 0) { prm.setTargetAtTime(1 - d * 0.9, t, 0.004); prm.setTargetAtTime(1, t + 0.045, 0.07); } };
+      dip(duck.gain, s.fx.sc); s.tracks.forEach((x, j) => { if (j !== iBD) dip(G.tr[j].dk.gain, s.fx.sc * x.sc); }); // cuánto se agacha cada pista
+    }
   };
   // Programa un paso completo: usada tal cual por el scheduler y por el render offline
   G.step = (bar, st, t) => {
@@ -724,10 +781,10 @@ function syncSounds() {
   const sr = ctx.sampleRate;
   S.tracks.forEach((x, i) => { const k = sndKey(i, x, sr), e = SND[i] || (SND[i] = { want: '', bufs: null, p: null }); if (e.want === k) return; e.want = k; e.p = getSound(i, x, sr).then(b => { if (e.want === k) e.bufs = b; }, err => { console.error(err); if (e.want === k) e.want = ''; }); }); // si falla, la próxima llamada reintenta
 }
-function soundsReady() { syncSounds(); return Promise.all(SND.map(e => e && e.p)); }
+function soundsReady() { syncSounds(); return Promise.all(SND.map(e => e && e.p).concat(limReady)); }
 let sndT = 0;
 function syncAudio(now) { if (!G) return; G.sync(); if (now) { clearTimeout(sndT); sndT = 0; syncSounds(); } else if (!sndT) sndT = setTimeout(() => { sndT = 0; syncSounds(); }, 60); } // al arrastrar, el sonido se actualiza cada 60 ms
-let audN = 0;
+let audN = 0, limReady = Promise.resolve(false);
 const seq = { playing: false, step: 0, bar: 0, next: 0, timer: 0, tok: 0, q: [], stats: { steps: 0, late: 0 } };
 const LOOK_MS = 25, AHEAD = 0.12;
 function ensureCtx() { // un solo AudioContext, creado/reanudado dentro de un gesto del usuario (iOS)
@@ -739,6 +796,7 @@ function ensureCtx() { // un solo AudioContext, creado/reanudado dentro de un ge
     G = buildGraph(ctx, () => S, i => SND[i] && SND[i].bufs);
     syncSounds();
     analyser = ctx.createAnalyser(); analyser.fftSize = 1024; G.out.connect(analyser);
+    limReady = loadLimiter(ctx).then(ok => { WL = !!(ok && G.useWorklet()); return WL; });
   }
   if (ctx.state !== 'running') ctx.resume();
   return true;
@@ -771,7 +829,10 @@ async function renderOffline(bars, state) {
   const s = JSON.parse(JSON.stringify(state || S)), sr = ctx ? ctx.sampleRate : 44100, d = stepDur(s);
   const snds = await Promise.all(s.tracks.map((x, i) => getSound(i, x, sr))); // los mismos sonidos que en directo
   const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  const oc = new OC(2, Math.ceil(sr * (bars * NS * d + 2.5 + s.fx.fb * 5)), sr), g = buildGraph(oc, () => s, i => snds[i]);
+  const oc = new OC(2, Math.ceil(sr * (bars * NS * d + 2.5 + s.fx.fb * 5)), sr);
+  if (ctx) await limReady; // el WAV usa el mismo limitador que la reproducción
+  const wl = WL !== false && await loadLimiter(oc), g = buildGraph(oc, () => s, i => snds[i]);
+  if (wl && !g.useWorklet() && WL) throw new Error('limiter');
   for (let b = 0; b < bars; b++) for (let st = 0; st < NS; st++) g.step(b, st, 0.02 + (b * NS + st) * d + swingOff(s, st));
   return new Promise((res_, rej) => { oc.oncomplete = e => res_(e.renderedBuffer); try { const p = oc.startRendering(); if (p && p.catch) p.catch(rej); } catch (e) { rej(e); } });
 }
@@ -875,7 +936,7 @@ function slider(parent, key, min, max, step, get, set, def, adv) {
   // Doble toque en el mismo punto: vuelve al valor por defecto (un solo paso de deshacer, aplicado al soltar)
   let tap = null;
   inp.addEventListener('pointerdown', e => { const n = Date.now(); if (tap && n - tap.t < 300 && Math.abs(e.clientX - tap.x) < 24) tap.reset = true; else { gestEnd(); tap = { t: n, x: e.clientX, snap: JSON.stringify(S), n: H.u.length }; } });
-  const fin = () => { if (tap && tap.reset) { const k = tap; tap = null; gest = null; H.u.length = Math.min(H.u.length, k.n); S = JSON.parse(k.snap); set(def); pushCmd(k.snap, JSON.stringify(S)); live(); } else gestEnd(); };
+  const fin = () => { if (tap && tap.reset) { const k = tap; tap = null; gest = null; H.u.length = Math.min(H.u.length, k.n); S = JSON.parse(k.snap); set(typeof def === 'function' ? def() : def); pushCmd(k.snap, JSON.stringify(S)); live(); } else gestEnd(); };
   inp.addEventListener('change', fin);
   const late = () => { if (tap && tap.reset) setTimeout(fin, 0); };
   inp.addEventListener('pointerup', late); inp.addEventListener('pointercancel', late);
@@ -914,9 +975,9 @@ function buildUI() {
   lane.addEventListener('pointerup', up); lane.addEventListener('pointercancel', up);
   // Faders de pista y de efectos
   const tc = $('trCtl'), cur = () => S.tracks[ui.sel];
-  [['vol', 0, 1, 0.01, 0.8], ['pan', -1, 1, 0.01, 0], ['tune', -12, 12, 1, 0], ['decay', 0, 1, 0.01, 0.5], ['tone', 0, 1, 0.01, 0.5], ['drive', 0, 1, 0.01, 0], ['rev', 0, 1, 0.01, 0], ['dly', 0, 1, 0.01, 0]].forEach(([k, a, b, st, df]) => slider(tc, k, a, b, st, () => cur()[k], v => { cur()[k] = v; }, df, k !== 'vol'));
+  [['vol', 0, 1, 0.01, 0.8], ['pan', -1, 1, 0.01, 0], ['tune', -12, 12, 1, 0], ['decay', 0, 1, 0.01, 0.5], ['tone', 0, 1, 0.01, 0.5], ['drive', 0, 1, 0.01, 0], ['sc', 0, 1, 0.01, () => SCD[ui.sel]], ['rev', 0, 1, 0.01, 0], ['dly', 0, 1, 0.01, 0]].forEach(([k, a, b, st, df]) => slider(tc, k, a, b, st, () => cur()[k], v => { cur()[k] = v; }, df, k !== 'vol'));
   const fc = $('fxCtl');
-  [['master', 'master', 1, 0.8, 0], ['frev', 'rev', 1, 0.3, 0], ['fdly', 'dly', 1, 0.25, 0], ['fb', 'fb', 0.8, 0.35, 1], ['sc', 'sc', 1, 0.5, 1]].forEach(([lk, k, mx, df, adv]) => slider(fc, lk, 0, mx, 0.01, () => S.fx[k], v => { S.fx[k] = v; }, df, adv));
+  [['master', 'master', 0, 1, 0.01, 0.8, 0], ['glue', 'glue', 0, 1, 0.01, 0.3, 0], ['frev', 'rev', 0, 1, 0.01, 0.3, 0], ['fdly', 'dly', 0, 1, 0.01, 0.25, 0], ['eqL', 'eqL', -12, 12, 1, 0, 1], ['eqM', 'eqM', -12, 12, 1, 0, 1], ['eqH', 'eqH', -12, 12, 1, 0, 1], ['fb', 'fb', 0, 0.8, 0.01, 0.35, 1], ['sc', 'sc', 0, 1, 0.01, 0.5, 1]].forEach(([lk, k, mn, mx, st, df, adv]) => slider(fc, lk, mn, mx, st, () => S.fx[k], v => { S.fx[k] = v; }, df, adv));
   slider(fc, 'swing', 0, 0.6, 0.01, () => S.swing, v => { S.swing = v; }, 0, true);
   // Controles simples
   $('play').onclick = () => (seq.playing ? stop() : play());
@@ -924,6 +985,7 @@ function buildUI() {
   $('undo').onclick = undo; $('redo').onclick = redo;
   $('kit').onchange = e => cmd(() => { cur().kit = e.target.value; });
   $('div').onchange = e => cmd(() => { S.fx.div = e.target.value; });
+  $('room').onchange = e => cmd(() => { S.fx.room = e.target.value; });
   $('clr').onclick = () => cmd(() => { cur().steps = Array.from({ length: NS }, newStep); });
   $('sug').onclick = $('sug2').onclick = () => suggest(ui.sel);
   $('snd').onclick = () => styleSound(ui.sel);
@@ -984,7 +1046,7 @@ function refresh() {
   $('lane').style.setProperty('--c', TR[ui.sel].c);
   x.steps.forEach((p, j) => { const d = ui.laneEls[j]; d.classList.toggle('on', p.on); d.firstChild.style.height = (ui.lane === 'vel' ? p.vel * 100 : p.prob) + '%'; });
   $('trTitle').textContent = TR[ui.sel].id + ' · ' + t('tr')[ui.sel]; $('trTitle').style.color = TR[ui.sel].c;
-  $('kit').value = x.kit; $('div').value = S.fx.div;
+  $('kit').value = x.kit; $('div').value = S.fx.div; $('room').value = S.fx.room;
   ui.sliders.forEach(s => { s.lab.textContent = t(s.key); const v = s.get(); if (document.activeElement !== s.inp || gest == null) s.inp.value = v; s.out.textContent = fmt(v, s.step); });
   if (document.activeElement !== $('bpm')) $('bpm').value = S.bpm;
   $('play').textContent = seq.playing ? '■' : '▶'; $('play').classList.toggle('on', seq.playing);
@@ -1011,11 +1073,14 @@ function frame() {
   if (cur !== ui.cur) { for (let i = 0; i < NT; i++) { if (ui.cur >= 0) ui.pads[i][ui.cur].classList.remove('cur'); if (cur >= 0) ui.pads[i][cur].classList.add('cur'); } ui.cur = cur; }
   if (!analyser) return;
   if (!mBuf) mBuf = new Float32Array(analyser.fftSize);
-  let pk = 0;
-  if (analyser.getFloatTimeDomainData) { analyser.getFloatTimeDomainData(mBuf); for (let i = 0; i < mBuf.length; i++) { const a = Math.abs(mBuf[i]); if (a > pk) pk = a; } }
-  const cv = $('meter'), g = cv.getContext('2d'), w = cv.width, h = cv.height;
-  if (pk > 0.97) clipHold = 40; else if (clipHold) clipHold--;
-  g.clearRect(0, 0, w, h); g.fillStyle = clipHold ? '#ff4d4d' : pk > 0.7 ? '#ffd400' : '#00d1ff'; g.fillRect(0, 0, Math.min(1, pk) * w, h);
+  let pk = 0, sq = 0;
+  if (analyser.getFloatTimeDomainData) { analyser.getFloatTimeDomainData(mBuf); for (let i = 0; i < mBuf.length; i++) { const a = Math.abs(mBuf[i]); if (a > pk) pk = a; sq += a * a; } }
+  const cv = $('meter'), g = cv.getContext('2d'), w = cv.width, h = cv.height, rms = Math.sqrt(sq / mBuf.length);
+  // Escala en dB (-48 a 0): barra fina = pico, barra gruesa = RMS (volumen percibido), rojo = el limitador trabaja más de 3 dB
+  const db = v => clamp((20 * Math.log10(v + 1e-9) + 48) / 48, 0, 1), gr = G ? G.gr : 1; if (G) G.gr = 1;
+  if (gr < 0.7) clipHold = 40; else if (clipHold) clipHold--;
+  g.clearRect(0, 0, w, h); g.fillStyle = '#2a2a2a'; g.fillRect(0, 0, w, h);
+  g.fillStyle = clipHold ? '#ff4d4d' : pk > 0.7 ? '#ffd400' : '#00d1ff'; g.fillRect(0, 0, db(pk) * w, h * 0.3); g.fillRect(0, h * 0.4, db(rms) * w, h * 0.6);
   if (seq.stats.late > lateSeen) { lateSeen = seq.stats.late; lateHold = 90; } // aviso discreto: el audio va justo
   if (lateHold) { lateHold--; g.fillStyle = '#ff9f40'; g.fillRect(w - 12, 0, 12, h); }
 }
@@ -1062,7 +1127,7 @@ refresh();
 window.matchMedia('(max-width:820px)').addEventListener('change', refresh);
 if (!store.seen) { store.seen = true; helpDialog(); saveSoon(); } // ayuda breve la primera vez
 // Gancho para pruebas automáticas (no afecta al uso normal)
-window.DR11 = { VERSION, renderTrack, soundsReady, get S() { return S; }, seq, ui, energy, hitPad, PRESETS, renderOffline, wavBlob, migrate, undo, redo, STYLES };
+window.DR11 = { VERSION, get G() { return G; }, get WL() { return WL; }, renderTrack, soundsReady, get S() { return S; }, seq, ui, energy, hitPad, PRESETS, renderOffline, wavBlob, migrate, undo, redo, STYLES };
 </script>
 </body>
 </html>

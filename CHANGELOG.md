@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.4.0 — 2026-11-28
+Mezcla y master de estudio.
+- **Limitador real con anticipación (5 ms)** en el master: más volumen sin distorsión; la salida nunca pasa de -1 dBFS. Si el navegador no lo admite, se usa el limitador anterior.
+- **Pegada** (compresor de bus) en el panel de efectos, también en modo Simple.
+- **EQ de 3 bandas** en el master: graves, medios y agudos (modo Avanzado).
+- **Graves en mono** por debajo de 120 Hz, como en un máster de club.
+- **Sidechain por pista:** el rumble respira entero, los hats apenas; ajustable en cada pista (modo Avanzado).
+- **Dos salas de reverb:** Nave (larga) y Club (corta).
+- **Medidor nuevo** en dB: pico (barra fina), volumen percibido RMS (barra gruesa) y rojo cuando el limitador trabaja fuerte.
+
 ## v0.3.0 — 2026-11-15
 Suena mejor y pesa menos.
 - **Motor de audio nuevo:** cada sonido se genera una sola vez y después solo se reproduce. Cada golpe usa 2 nodos de audio en lugar de 4 a 10: menos consumo y menos riesgo de cortes en el móvil.
